@@ -13,6 +13,7 @@ This project is mid-pivot from a single AI interview product to reusable voice i
 | Area | State |
 |------|-------|
 | Interview product (jobs, candidates, live interviews, evaluations) | Working |
+| Asynchronous interview evaluations and report artifacts | Implemented; production worker recovery and alerting are release gates |
 | Gemini Live and OpenAI Realtime adapters, env-driven selection, open-time fallback | Working |
 | `soro`, the extracted SDK (port, runtime, adapters) | Working, the interview app imports it |
 | Second use case: meeting copilot that guides you from your personal knowledge base | Planned |
@@ -147,7 +148,7 @@ git clone https://github.com/olaniyigeorge/truefit.ai.git
 cd truefit.ai
 
 make setup        # creates the backend venv, installs deps, copies env files
-# edit examples/truefit/backend/.env with your keys and database URL
+# set examples/truefit/backend/.env and examples/truefit/frontend/.env
 
 cd examples/truefit/backend && .venv/bin/alembic upgrade head && cd ../../..
 make dev          # starts backend (port 8000) and frontend together
@@ -169,6 +170,7 @@ The suites use fake providers and in-memory SQLite, so they need no API keys, da
 | Doc | Description |
 |-----|-------------|
 | [docs/voice-infra-pivot.md](./docs/voice-infra-pivot.md) | Pivot assessment, gaps, progress and plan |
+| [docs/production-readiness-plan.md](./docs/production-readiness-plan.md) | Combined TrueFit + Soro release plan and remaining production gates |
 | [docs/build-plan.md](./docs/build-plan.md) | How the next four roadmap items get built, file by file |
 | [docs/architecture.md](./docs/architecture.md) | System design, components, real-time audio path, data model |
 | [docs/api.md](./docs/api.md) | Authentication, REST endpoints, WebSocket events, configuration |

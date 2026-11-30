@@ -60,6 +60,8 @@ cython_debug/
 .envrc
 !examples/truefit/backend/env.example
 !examples/truefit/frontend/env.example
+!examples/truefit/backend/.env.example
+!examples/truefit/frontend/.env.example
 
 # Databases 
 *.db

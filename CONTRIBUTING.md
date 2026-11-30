@@ -68,7 +68,7 @@ cd truefit.ai
 make setup
 ```
 
-This creates `examples/truefit/backend/.venv`, installs the backend requirements (which include the local `packages/soro[all]` in editable mode), runs `pnpm install` for the frontend, and copies `env.example` to `.env` in both apps if they are missing.
+This creates `examples/truefit/backend/.venv`, installs the backend requirements (which include Soro's Gemini, OpenAI, WebRTC, and VAD extras in editable mode), runs `pnpm install` for the frontend, and copies `.env.example` to `.env` in both apps if they are missing. The heavier local composed-model extra is opt-in.
 
 ### 3. Configure the backend
 
@@ -94,7 +94,7 @@ OPENAI_API_KEY=                     # only if OpenAI is primary or fallback
 
 To run interviews for free on your own machine, set `LLM_PRIMARY_PROVIDER=composed` and point `COMPOSED_LLM_BASE_URL`, `COMPOSED_LLM_MODEL` and `COMPOSED_TTS_VOICE` at a local LLM server and a Piper voice. The interview's ordered tool calls need a 7B-class tool-calling model; smaller ones skip or invent steps. See "Local, free: the composed adapter" in `packages/soro/README.md`.
 
-`examples/truefit/backend/env.example` lists every setting with comments. The unit and integration tests need none of these.
+`examples/truefit/backend/.env.example` lists backend settings and `examples/truefit/frontend/.env.example` lists browser build settings. The unit and integration tests need none of these.
 
 ### 4. Create the database
 

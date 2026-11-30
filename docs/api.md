@@ -75,7 +75,7 @@ Notes:
 
 ### The backend JWT
 
-Signed with `APP_SECRET_KEY` using `ALGORITHM` (HS256 in `env.example`). Claims:
+Signed with `APP_SECRET_KEY` using `ALGORITHM` (HS256 in `.env.example`). Claims:
 
 | Claim | Meaning |
 |-------|---------|
@@ -311,9 +311,11 @@ Auth failures also carry a `WWW-Authenticate: Bearer` header.
 
 ## Environment variables
 
-Settings are loaded by `src/truefit_infra/config.py` (pydantic-settings, from `.env`). Copy `examples/truefit/backend/env.example` to `.env`. Startup fails if a variable without a default is missing.
+Settings are loaded by `src/truefit_infra/config.py` (pydantic-settings, from `.env`). Copy `examples/truefit/backend/.env.example` to `.env`. Startup fails if a variable without a default is missing.
 
-`env.example` lists every variable the settings class requires, including `FIREBASE_PROJECT_ID`. The `TURN_*` variables and `GOOGLE_CLIENT_ID` are optional. `ENV` accepts `dev`, `test` or `prod`.
+The backend template lists backend settings; frontend Firebase build values are in `examples/truefit/frontend/.env.example`. The `TURN_*` variables and `GOOGLE_CLIENT_ID` are optional. `ENV` accepts `dev`, `test` or `prod`.
+
+`GET /api/v1/evaluations/by-interview/{interview_id}` returns a scorecard when ready. While evaluation is processing, it returns HTTP 202 with `{"status":"processing","interview_id":"…"}`. Poll until it returns HTTP 200. Access is limited to the candidate, the job's recruiter organization, or an admin.
 
 ### Used by the running code
 
@@ -323,7 +325,7 @@ Settings are loaded by `src/truefit_infra/config.py` (pydantic-settings, from `.
 | `PROJECT_NAME` | FastAPI app title |
 | `APP_SECRET_KEY` | JWT signing secret. Change it in every non-local environment |
 | `ALGORITHM` | JWT algorithm (`HS256`) |
-| `ACCESS_TOKEN_EXPIRE_MINUTES` | JWT lifetime. The `JWTService` fallback is 30, `env.example` sets 60 |
+| `ACCESS_TOKEN_EXPIRE_MINUTES` | JWT lifetime. The `JWTService` fallback is 30, `.env.example` sets 60 |
 | `FIREBASE_PROJECT_ID` | Project ID used to verify Firebase ID tokens |
 | `DATABASE_URL` | SQLAlchemy URL, for example `postgresql+asyncpg://user:pass@host:5432/db` (SQLite URLs are also handled). Tables are created on startup |
 | `REDIS_URL` | Redis for cache and queue (interrupt signals and domain events) |

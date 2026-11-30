@@ -333,28 +333,33 @@ Target: a single GCP Compute Engine VM, no containers.
 2. `deploy.sh` installs system packages (nginx, redis-server, Node 20, Python),
    pulls `main`, creates a venv in `examples/truefit/backend`, and runs
    `pip install -r requirements.txt` (which installs Soro from the monorepo).
-3. It writes a systemd unit `truefit-api` running
-   `uvicorn src.truefit_api.main:app --port 8000 --workers 2` with
-   `examples/truefit/backend/.env` as its environment file.
-4. It builds the frontend (`npm install`, `npm run build`).
+3. It validates backend and frontend production environment files, then writes
+   systemd units for `truefit-api` and the asynchronous evaluation worker.
+4. It builds the frontend with pnpm using the protected Firebase web config.
 5. It writes an nginx site: static frontend at `/`, `/api/` proxied to the
    backend, and `/ws/` proxied to `/api/v1/ws/` with WebSocket upgrade headers
    and a one-hour read timeout.
-6. Health checks hit Redis, the backend port and nginx.
+6. Fail-fast health checks cover Redis, API dependencies, the evaluation worker,
+   and the frontend.
+
+The checked-in Nginx config currently serves HTTP. Configure domain TLS before
+using it with candidate data; remaining gates are in `production-readiness-plan.md`.
 
 `scripts/setup-gcp.sh` provisions the VM. Local development uses `make dev`
 (`scripts/dev.sh`) or `make dev-backend` and `make dev-frontend`. Soro has its
 own targets: `make soro-test` and `make soro-smoke`.
 
-Required backend settings are in `examples/truefit/backend/env.example` and
+Required backend settings are in `examples/truefit/backend/.env.example` and frontend
+Firebase settings are in `examples/truefit/frontend/.env.example`. `deploy.sh` reads
+the protected `.env` files rather than deploying placeholders. Backend config is in
 `truefit_infra/config.py` (database, Redis, Gemini key and model, TURN, auth,
 plus the optional `OPENAI_*` and `LLM_*` provider settings above).
 
 ## Known gaps
 
-- `truefit_workers` currently holds placeholders for evaluation/report orchestration.
-  The next product-side work is to publish `interview.completed` and run evaluation
-  asynchronously; the Soro SDK does not own this workflow.
+- `truefit_workers` runs an asynchronous evaluator that discovers completed
+  interviews from PostgreSQL and stores an evaluation and report reference. It
+  recovers after process restarts; retry limits, backoff, and alerting remain.
 - `FrameSampler` samples camera (every 5 s) and screen (every 2 s) frames to a
   queue, but nothing forwards them to the adapter, and the OpenAI adapter does
   not support images.
@@ -362,3 +367,6 @@ plus the optional `OPENAI_*` and `LLM_*` provider settings above).
 - Hosted API and client SDKs remain deferred until Soro has a stable public contract
   and a non-interview consumer. Resume/JD analysis and compliance checks remain
   TrueFit application features, not Soro responsibilities.
+
+See [production-readiness-plan.md](./production-readiness-plan.md) for release gates
+for both TrueFit and the Soro SDK.
