@@ -91,7 +91,7 @@ Push-Location (Join-Path $Root "examples\truefit\frontend")
 Pop-Location
 
 $BackendEnv = Join-Path $Root "examples\truefit\backend\.env"
-$ExampleEnv = Join-Path $Root "examples\truefit\backend\env.example"
+$ExampleEnv = Join-Path $Root "examples\truefit\backend\.env.example"
 $BackendEnvExists = Test-Path $BackendEnv
 if (-not $BackendEnvExists) { Copy-Item $ExampleEnv $BackendEnv }
 

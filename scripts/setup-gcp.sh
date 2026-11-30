@@ -22,14 +22,14 @@ error()  { echo -e "${RED}[ERROR]${NC} $1"; exit 1; }
 # =============
 # CONFIGURATION
 # =============
-PROJECT_ID="truefit-490409"  
+PROJECT_ID="truefit-490409"
 VM_NAME="truefit-engine"
 ZONE="us-central1-b"
 MACHINE_TYPE="e2-medium"
 DISK_SIZE="20GB"
 IMAGE_FAMILY="ubuntu-2204-lts"
 IMAGE_PROJECT="ubuntu-os-cloud"
-REPO_URL="https://github.com/olaniyigeorge/truefit.ai.git" 
+REPO_URL="https://github.com/olaniyigeorge/truefit.ai.git"
 
 # ===============================
 # STEP 1: Verify gcloud is set up
@@ -44,7 +44,7 @@ gcloud config set project "$PROJECT_ID"
 success "Using project: $PROJECT_ID"
 
 # =================================
-# STEP 2: Enable required GCP APIs 
+# STEP 2: Enable required GCP APIs
 # =================================
 log "Enabling required GCP APIs..."
 
@@ -80,20 +80,14 @@ else
     warn "Firewall rule allow-https already exists - skipping"
 fi
 
-# Allow FastAPI direct access (port 8000) - for debugging
-if ! gcloud compute firewall-rules describe allow-truefit-api --quiet &>/dev/null; then
-    gcloud compute firewall-rules create allow-truefit-api \
-        --allow tcp:8000 \
-        --target-tags=http-server \
-        --description="Allow direct FastAPI access on port 8000" \
-        --quiet
-    success "Firewall rule: allow-truefit-api created"
-else
-    warn "Firewall rule allow-truefit-api already exists - skipping"
+# The API is bound to loopback and exposed through Nginx only. If an older
+# firewall rule exists, report it for deliberate cleanup rather than recreating it.
+if gcloud compute firewall-rules describe allow-truefit-api --quiet &>/dev/null; then
+    warn "Legacy allow-truefit-api rule exposes port 8000; remove it before production"
 fi
 
 # ======================
-# STEP 4: Create the VM 
+# STEP 4: Create the VM
 # ======================
 log "Creating VM instance: $VM_NAME..."
 
@@ -172,7 +166,7 @@ gcloud compute ssh "$VM_NAME" \
     --quiet
 
 # ====
-# Done 
+# Done
 # ====
 echo ""
 echo -e "${GREEN}============================================${NC}"
@@ -182,7 +176,7 @@ echo ""
 echo -e "  🖥️  VM:         $VM_NAME ($ZONE)"
 echo -e "  🌐 Frontend:   http://${STATIC_IP}"
 echo -e "  🔌 API:        http://${STATIC_IP}/api"
-echo -e "  📖 API Docs:   http://${STATIC_IP}:8000/docs"
+echo -e "  📖 API Docs:   http://${STATIC_IP}/api/docs"
 echo ""
 echo -e "SSH into VM:"
 echo -e "  gcloud compute ssh $VM_NAME --zone=$ZONE"

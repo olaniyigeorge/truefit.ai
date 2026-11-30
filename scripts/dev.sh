@@ -29,8 +29,8 @@ if [ ! -d "$VENV_DIR" ]; then
 fi
 
 if [ ! -f "$BACKEND_DIR/.env" ]; then
-  log "No examples/truefit/backend/.env found, copying from env.example"
-  cp "$BACKEND_DIR/env.example" "$BACKEND_DIR/.env"
+  log "No examples/truefit/backend/.env found, copying from .env.example"
+  cp "$BACKEND_DIR/.env.example" "$BACKEND_DIR/.env"
 fi
 
 # --- Frontend bootstrap ---
@@ -40,8 +40,8 @@ if [ ! -d "$FRONTEND_DIR/node_modules" ]; then
 fi
 
 if [ ! -f "$FRONTEND_DIR/.env" ]; then
-  log "No examples/truefit/frontend/.env found, copying from env.example"
-  cp "$FRONTEND_DIR/env.example" "$FRONTEND_DIR/.env"
+  log "No examples/truefit/frontend/.env found, copying from .env.example"
+  cp "$FRONTEND_DIR/.env.example" "$FRONTEND_DIR/.env"
 fi
 
 # --- Run both, prefixed, and kill both (and their child processes) on exit ---

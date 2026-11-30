@@ -80,8 +80,7 @@ fi
 
 success "Repo up to date"
 
-# The app moved from apps/ to examples/truefit/. The untracked .env stays behind
-# in the old directory after a pull, so carry it over once.
+# Preserve a legacy production environment if the app was deployed from apps/.
 LEGACY_ENV="$APP_DIR/apps/backend/.env"
 if [ -f "$LEGACY_ENV" ] && [ ! -f "$BACKEND_DIR/.env" ]; then
     log "Moving .env from the old apps/backend location..."
@@ -116,19 +115,31 @@ pip install uvicorn -q
 deactivate
 success "Backend dependencies installed"
 
-# ===========================
-# STEP 4: Backend - .env file
-# ===========================
+# ===========================================
+# STEP 4: Validate backend + frontend config
+# ===========================================
 if [ ! -f "$BACKEND_DIR/.env" ]; then
     if [ -f "$BACKEND_DIR/.env.example" ]; then
-        warn ".env not found - copying from .env.example. Fill in real values!"
+        warn ".env not found - copying from .env.example as a template"
         cp "$BACKEND_DIR/.env.example" "$BACKEND_DIR/.env"
     else
-        warn "No .env or .env.example found. Make sure environment variables are set."
+        error "No production .env or .env.example found in $BACKEND_DIR"
     fi
 else
     success ".env file found"
 fi
+
+if [ ! -f "$FRONTEND_DIR/.env" ]; then
+    if [ -f "$FRONTEND_DIR/.env.example" ]; then
+        warn "Frontend .env not found - copying .env.example as a template"
+        cp "$FRONTEND_DIR/.env.example" "$FRONTEND_DIR/.env"
+    else
+        error "No frontend .env or .env.example found in $FRONTEND_DIR"
+    fi
+fi
+
+"$BACKEND_DIR/venv/bin/python" "$APP_DIR/scripts/prepare-production-env.py" \
+    "$BACKEND_DIR/.env" "$FRONTEND_DIR/.env" "$FRONTEND_DIR"
 
 # =================================
 # STEP 5: Backend - systemd service
@@ -144,7 +155,7 @@ After=network.target
 User=${VM_USER}
 WorkingDirectory=${BACKEND_DIR}
 EnvironmentFile=${BACKEND_DIR}/.env
-ExecStart=${BACKEND_DIR}/venv/bin/uvicorn ${BACKEND_MODULE} --host 0.0.0.0 --port ${BACKEND_PORT} --workers 2
+ExecStart=${BACKEND_DIR}/venv/bin/uvicorn ${BACKEND_MODULE} --host 127.0.0.1 --port ${BACKEND_PORT} --workers 2
 Restart=always
 RestartSec=5
 
@@ -164,14 +175,50 @@ else
     error "FastAPI service failed to start. Run: sudo journalctl -u $SERVICE_NAME -n 50"
 fi
 
+# =========================================
+# STEP 6: Durable asynchronous eval worker
+# =========================================
+log "Configuring interview evaluation worker..."
+
+sudo tee /etc/systemd/system/truefit-evaluation-worker.service > /dev/null <<EOF
+[Unit]
+Description=TrueFit asynchronous interview evaluation worker
+After=network-online.target redis-server.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=${VM_USER}
+WorkingDirectory=${BACKEND_DIR}
+EnvironmentFile=${BACKEND_DIR}/.env
+ExecStart=${BACKEND_DIR}/venv/bin/python -m src.truefit_workers.evaluation_worker
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+sudo systemctl daemon-reload
+sudo systemctl enable truefit-evaluation-worker.service > /dev/null
+sudo systemctl restart truefit-evaluation-worker.service
+sleep 2
+if sudo systemctl is-active --quiet truefit-evaluation-worker.service; then
+    success "Evaluation worker is running"
+else
+    error "Evaluation worker failed to start. Run: sudo journalctl -u truefit-evaluation-worker -n 50"
+fi
+
 # ==================================
-# STEP 6: Frontend - install + build 
+# STEP 7: Frontend - install + build
 # ==================================
 log "Building React frontend..."
 
 cd "$FRONTEND_DIR"
-npm install --silent
-npm run build
+corepack enable
+corepack prepare pnpm@10 --activate
+pnpm install --frozen-lockfile
+pnpm build
 
 if [ -d "$FRONTEND_DIR/dist" ]; then
     FRONTEND_BUILD="$FRONTEND_DIR/dist"
@@ -184,7 +231,7 @@ fi
 success "Frontend built -> $FRONTEND_BUILD"
 
 # ==========================================
-# STEP 7: Nginx - serve frontend + proxy API 
+# STEP 8: Nginx - serve frontend + proxy API
 # ==========================================
 log "Configuring Nginx..."
 
@@ -229,28 +276,42 @@ sudo rm -f /etc/nginx/sites-enabled/default
 sudo nginx -t && sudo systemctl restart nginx
 success "Nginx configured and restarted"
 
-# =====================
-# STEP 8: Health Checks
-# =====================
+# ============================
+# STEP 9: Fail-fast health checks
+# ============================
 log "Running health checks..."
-sleep 2
+sleep 3
 
 if redis-cli ping | grep -q "PONG"; then
     success "Redis is responding"
 else
-    warn "Redis not responding - check: sudo systemctl status redis-server"
+    error "Redis health check failed - check: sudo systemctl status redis-server"
 fi
 
-if curl -s -o /dev/null -w "%{http_code}" http://localhost:${BACKEND_PORT} | grep -qE "^(200|404|422)$"; then
-    success "Backend responding on port ${BACKEND_PORT}"
-else
-    warn "Backend not responding - check: sudo journalctl -u ${SERVICE_NAME} -n 50"
+HEALTH_OK=0
+for attempt in $(seq 1 12); do
+    if curl --fail --silent --show-error http://127.0.0.1/api/v1/health -o /tmp/truefit-health.json \
+        && python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); sys.exit(0 if d.get("status")=="ok" else 1)' /tmp/truefit-health.json; then
+        HEALTH_OK=1
+        break
+    fi
+    sleep 5
+done
+if [ "$HEALTH_OK" -ne 1 ]; then
+    cat /tmp/truefit-health.json 2>/dev/null || true
+    error "Backend dependency health check failed. Check API logs and production settings."
 fi
+success "Backend dependencies healthy"
 
-if curl -s -o /dev/null -w "%{http_code}" http://localhost:80 | grep -qE "^(200|301|302)$"; then
-    success "Nginx serving on port 80"
+if ! sudo systemctl is-active --quiet truefit-evaluation-worker.service; then
+    error "Evaluation worker is not active"
+fi
+success "Evaluation worker is active"
+
+if curl --fail --silent --show-error http://127.0.0.1/ -o /dev/null; then
+    success "Nginx is serving the frontend"
 else
-    warn "Nginx check failed - check: sudo nginx -t"
+    error "Nginx frontend health check failed"
 fi
 
 # ====
@@ -263,11 +324,12 @@ echo -e "${GREEN}============================================${NC}"
 echo ""
 echo -e "  🌐 Frontend:   http://${EXTERNAL_IP}"
 echo -e "  🔌 API:        http://${EXTERNAL_IP}/api"
-echo -e "  📖 API Docs:   http://${EXTERNAL_IP}:${BACKEND_PORT}/docs"
+echo -e "  📖 API Docs:   http://${EXTERNAL_IP}/api/docs"
 echo -e "  🔁 WebSockets: ws://${EXTERNAL_IP}/ws"
 echo ""
 echo -e "Useful commands:"
 echo -e "  sudo systemctl status ${SERVICE_NAME}    # API status"
 echo -e "  sudo journalctl -u ${SERVICE_NAME} -f    # API logs"
+echo -e "  sudo journalctl -u truefit-evaluation-worker -f  # evaluation logs"
 echo -e "  sudo systemctl status nginx              # Nginx status"
 echo ""
