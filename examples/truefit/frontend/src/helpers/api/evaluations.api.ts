@@ -36,6 +36,11 @@ export interface EvaluationResponse {
   created_at: string
 }
 
+export interface EvaluationPendingResponse {
+  status: "processing"
+  interview_id: string
+}
+
 export async function getEvaluation(evaluationId: string): Promise<EvaluationResponse> {
   const response = await API.get<EvaluationResponse>(`/api/v1/evaluations/${evaluationId}`)
   return response.data
@@ -43,8 +48,8 @@ export async function getEvaluation(evaluationId: string): Promise<EvaluationRes
 
 export async function getEvaluationForInterview(
   interviewId: string,
-): Promise<EvaluationResponse> {
-  const response = await API.get<EvaluationResponse>(
+): Promise<EvaluationResponse | EvaluationPendingResponse> {
+  const response = await API.get<EvaluationResponse | EvaluationPendingResponse>(
     `/api/v1/evaluations/by-interview/${interviewId}`,
   )
   return response.data

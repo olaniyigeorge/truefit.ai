@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import uuid
+from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
@@ -44,6 +45,11 @@ class EvaluationOut(BaseModel):
     model_version: str | None
     is_fallback: bool = False
     created_at: str
+
+
+class EvaluationPendingOut(BaseModel):
+    status: Literal["processing"] = "processing"
+    interview_id: uuid.UUID
 
 
 def _canonical_recommendation(value: object) -> str:
@@ -145,10 +151,35 @@ async def get_evaluation(
 @router.get("/by-interview/{interview_id}", response_model=EvaluationOut)
 async def get_evaluation_for_interview(
     interview_id: uuid.UUID,
+    response: Response,
     user: TokenPayload = Depends(get_current_user),
-) -> EvaluationOut:
+) -> EvaluationOut | EvaluationPendingOut:
     evaluation = await _get_evaluation(evaluation_id=None, interview_id=interview_id)
-    if evaluation is None:
-        raise HTTPException(status_code=404, detail="Evaluation not found")
-    await _authorize(user, evaluation)
-    return _to_response(evaluation)
+    if evaluation is not None:
+        await _authorize(user, evaluation)
+        return _to_response(evaluation)
+
+    stmt = (
+        select(InterviewSession)
+        .where(InterviewSession.id == interview_id)
+        .options(
+            selectinload(InterviewSession.application).selectinload(Application.job),
+            selectinload(InterviewSession.application).selectinload(Application.candidate),
+        )
+    )
+    async with db_manager.get_session() as session:
+        interview = (await session.execute(stmt)).scalar_one_or_none()
+    if interview is None:
+        raise HTTPException(status_code=404, detail="Interview not found")
+
+    application = interview.application
+    if not (
+        is_admin(user)
+        or (user.role == CANDIDATE and str(application.candidate.user_id) == str(user.user_id))
+        or (user.role == RECRUITER and str(application.job.org_id) == str(user.org_id))
+    ):
+        raise _forbidden()
+    if interview.status == "completed":
+        response.status_code = status.HTTP_202_ACCEPTED
+        return EvaluationPendingOut(interview_id=interview_id)
+    raise HTTPException(status_code=404, detail="Evaluation not found")

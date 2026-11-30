@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import asyncio
 import time
+import os
 from typing import Any, Dict
 
 from fastapi import APIRouter, status
@@ -9,6 +11,8 @@ from sqlalchemy import text
 
 from src.truefit_infra.db.database import db_manager
 from src.truefit_infra.cache.redis_cache import redis_client
+from src.truefit_infra.config import AppConfig
+from src.truefit_infra.queue.redis_queue import RedisQueueAdapter
 
 health_router = APIRouter(tags=["health"])
 
@@ -31,19 +35,43 @@ async def _check_cache() -> Dict[str, Any]:
 
 
 async def _check_llm() -> Dict[str, Any]:
-    # TODO: wire up truefit_infra LLM check
-    # e.g. verify API key is set, client is instantiated, etc.
-    return {"status": "skipped"}
+    key = AppConfig.GEMINI_API_KEY.lower()
+    if AppConfig.GEMINI_API_KEY and "your_" not in key and "change_me" not in key:
+        return {"status": "ok", "provider": "gemini"}
+    return {"status": "down", "error": "GEMINI_API_KEY is not configured"}
 
 
 async def _check_queues() -> Dict[str, Any]:
-    # TODO: wire up truefit_infra queue check
-    return {"status": "skipped"}
+    try:
+        healthy = await RedisQueueAdapter().is_healthy()
+        return {"status": "ok"} if healthy else {"status": "down", "error": "Redis is unhealthy"}
+    except Exception:
+        return {"status": "down", "error": "Queue is not configured"}
 
 
 async def _check_storage() -> Dict[str, Any]:
-    # TODO: wire up truefit_infra storage check
-    return {"status": "skipped"}
+    try:
+        if AppConfig.STORAGE_PROVIDER.lower() == "local":
+            directory = os.path.abspath(os.path.expanduser(AppConfig.LOCAL_STORAGE_DIR))
+            os.makedirs(directory, exist_ok=True)
+            return (
+                {"status": "ok"}
+                if os.access(directory, os.W_OK)
+                else {"status": "down", "error": "Local storage is not writable"}
+            )
+        if AppConfig.STORAGE_PROVIDER.lower() == "gcs" and AppConfig.GCS_BUCKET:
+            from google.cloud import storage
+
+            bucket = storage.Client().bucket(AppConfig.GCS_BUCKET)
+            exists = await asyncio.to_thread(bucket.exists)
+            return (
+                {"status": "ok"}
+                if exists
+                else {"status": "down", "error": "Configured GCS bucket is unavailable"}
+            )
+        return {"status": "down", "error": "Storage provider configuration is incomplete"}
+    except Exception:
+        return {"status": "down", "error": "Storage is unavailable"}
 
 
 @health_router.get("/health", include_in_schema=False)
@@ -82,7 +110,7 @@ async def health_check() -> JSONResponse:
         **({"skipped": skipped} if skipped else {}),
     }
 
-    http_status = status.HTTP_503_SERVICE_UNAVAILABLE if overall == "down" else status.HTTP_200_OK
+    http_status = status.HTTP_503_SERVICE_UNAVAILABLE if down else status.HTTP_200_OK
     return JSONResponse(status_code=http_status, content=payload)
 
 

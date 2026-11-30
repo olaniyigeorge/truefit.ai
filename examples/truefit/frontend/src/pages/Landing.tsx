@@ -182,7 +182,7 @@ export default function Landing() {
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           <FeatureCard icon="🎙" title="Real-time Voice Interviews" body="AI conducts full spoken interviews over WebRTC. Natural conversation, no scripts - the agent adapts to each answer and asks intelligent follow-ups." />
-          <FeatureCard icon="⚡" title="Instant Structured Evaluation" body="Every interview generates a structured scorecard: technical depth, communication clarity, culture signals - with verbatim evidence from the conversation." />
+          <FeatureCard icon="⚡" title="Structured Interview Evaluation" body="Completed interviews are evaluated asynchronously into a structured scorecard covering technical depth, communication clarity, and evidence from the conversation." />
           <FeatureCard icon="🎯" title="Role-specific Intelligence" body="Configure interview depth, topics, and question weighting per job. A senior backend engineer interview is nothing like a product manager screen." />
           <FeatureCard icon="📊" title="Comparative Candidate Ranking" body="See every candidate scored on the same rubric, side by side. Remove unconscious bias from the top of your funnel." />
           <FeatureCard icon="🔄" title="Resume-aware Questioning" body="TrueFit reads candidate resumes and probes their actual experience - not generic questions. Every interview is personalised." />
@@ -201,7 +201,7 @@ export default function Landing() {
         <div className="flex flex-col gap-10">
           <Step n="01" title="Post a role and configure your interview" body="Define the skills, topics, and depth you need. Set duration, focus areas. TrueFit builds the interview brief." />
           <Step n="02" title="Candidates join via a link - no app required" body="Share a link. Each candidate accesses a unique interview session from any browser. No app, no scheduling friction." />
-          <Step n="03" title="Receive scored evaluations instantly" body="The moment the interview ends, you get a structured scorecard with transcript citations and a hire/no-hire signal." />
+          <Step n="03" title="Review the evaluation" body="After the interview, review a structured scorecard and recommendation generated from the conversation." />
           <Step n="04" title="Shortlist and schedule the right people" body="Use TrueFit's scoring to decide who moves forward. Spend your team interview time on actually deciding." />
         </div>
       </section>
