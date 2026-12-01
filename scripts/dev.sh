@@ -6,6 +6,7 @@ set -m # job control: each backgrounded pipeline below becomes its own process g
        # so we can kill uvicorn's/vite's child processes on shutdown, not just the shell wrapping them.
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+PYTHON_BIN="${PYTHON:-python3.12}"
 BACKEND_DIR="$ROOT_DIR/examples/truefit/backend"
 FRONTEND_DIR="$ROOT_DIR/examples/truefit/frontend"
 VENV_DIR="$BACKEND_DIR/.venv"
@@ -22,11 +23,17 @@ log() { echo -e "${YELLOW}[dev]${NC} $1"; }
 # --- Backend bootstrap ---
 if [ ! -d "$VENV_DIR" ]; then
   log "No backend venv found, creating one..."
-  python3 -m venv "$VENV_DIR"
+  if ! command -v "$PYTHON_BIN" >/dev/null 2>&1; then
+    log "Python interpreter '$PYTHON_BIN' not found; set PYTHON to an installed Python 3.12 interpreter."
+    exit 2
+  fi
+  "$PYTHON_BIN" -m venv "$VENV_DIR"
   "$VENV_DIR/bin/pip" install --upgrade pip -q
   # run from the backend dir: requirements.txt has a relative path to packages/soro
   (cd "$BACKEND_DIR" && "$VENV_DIR/bin/pip" install -r requirements.txt)
 fi
+
+"$VENV_DIR/bin/python" -c 'import sys; assert sys.version_info[:2] == (3,12), "Backend venv must use Python 3.12; remove it and rerun make dev."'
 
 if [ ! -f "$BACKEND_DIR/.env" ]; then
   log "No examples/truefit/backend/.env found, copying from .env.example"
