@@ -224,10 +224,30 @@ adapter = FakeLiveAdapter(
 
 | File | Shows |
 |---|---|
+| `examples/audio_smoke.py` | Sends a real 16kHz WAV through a live adapter and saves the spoken reply; no mic or speakers required |
 | `examples/offline_note_taker.py` | An agent with tools, run end to end with no network or key |
 | `examples/connected_agent.py` | `Agent` with function and OpenAPI tools, confirm and background policy, no network or key |
 | `examples/turn_detection.py` | The detector ignoring a fan and finding speech over it |
 | `examples/local_voice_loop.py` | The free local pipeline end to end on real synthesized speech, scored by the eval harness (needs a local LLM server and a Piper voice) |
+
+### Test real audio through a provider
+
+Record or convert an utterance to mono, 16kHz, signed 16-bit PCM WAV, then pass
+it to the live audio smoke example. Keep local recordings and generated replies
+in the ignored `examples/audio/` directory. For example, with FFmpeg:
+
+```bash
+mkdir -p examples/audio
+ffmpeg -i examples/audio/caller.m4a -ar 16000 -ac 1 -c:a pcm_s16le examples/audio/caller.wav
+GEMINI_API_KEY=... python examples/audio_smoke.py examples/audio/caller.wav --provider gemini
+```
+
+It streams the recording and trailing silence through the Soro runtime, prints
+the input transcript and agent text when available, and saves the agent's audio
+to `examples/audio/soro-reply.wav`. Use `--provider openai` with `OPENAI_API_KEY`, or
+`--provider composed` with the local pipeline settings described above. This
+checks real audio input/output while keeping microphone capture and playback
+outside the test harness.
 
 ## Resilience
 
@@ -251,5 +271,11 @@ EXTRAS=gemini,openai,webrtc scripts/test_from_testpypi.sh local              # b
 twine upload -r testpypi dist/*                                               # then:
 EXTRAS=gemini,openai,webrtc scripts/test_from_testpypi.sh testpypi 0.1.0     # install from TestPyPI and smoke test
 ```
+
+The repository's Make targets and clean smoke environment use Python 3.12 by
+default (`.python-version`). Set `PYTHON` to select another installed
+interpreter, for example `make soro-smoke PYTHON=python3.11`. Use a supported
+Python release when testing native extras such as `vad` that depend on binary
+wheels.
 
 `scripts/smoke_test.py` runs against the installed package and needs no key. Set `GEMINI_API_KEY` or `OPENAI_API_KEY` and it also opens a real session.
