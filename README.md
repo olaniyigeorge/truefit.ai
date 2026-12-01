@@ -83,7 +83,7 @@ Fallback happens when the primary fails to open a session (network, auth, timeou
 ## Local setup across platforms
 
 The setup detects the operating system and CPU architecture and keeps platform-specific
-service handling in the setup layer. Install Python 3.11+, Node.js, pnpm, PostgreSQL,
+service handling in the setup layer. Install Python 3.12, Node.js, pnpm, PostgreSQL,
 Redis, Ollama and Git for your platform first.
 
 ```bash
@@ -102,6 +102,23 @@ models should be downloaded. The model files are architecture-dependent native
 runtime workloads; the setup reports the detected architecture and lets the
 package installers select compatible wheels. If a service is managed externally
 (Docker, WSL, Postgres.app, Homebrew, systemd), start it before setup.
+
+Put a local recording such as `caller.m4a` in
+`packages/soro/examples/audio/`. Complete the setup with models enabled, then
+run:
+
+```bash
+bash scripts/setup-local-composed.sh
+make soro-audio
+afplay packages/soro/examples/audio/soro-reply.wav
+```
+
+The setup installs the Python dependencies and local Whisper/Piper/Ollama models.
+`make soro-audio` converts the input to 16 kHz mono WAV, streams it through the
+composed Soro adapter, and saves the spoken response in
+`packages/soro/examples/audio/soro-reply.wav`. Choose another recording with
+`make soro-audio SORO_AUDIO_INPUT=path/to/recording.m4a`; if you used a
+different Ollama model during setup, pass it with `SORO_AUDIO_MODEL=model-name`.
 
 ## Project structure
 
