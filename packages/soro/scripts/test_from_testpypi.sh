@@ -13,10 +13,22 @@ cd "$(dirname "$0")/.."
 MODE="${1:-local}"
 VERSION="${2:-}"
 EXTRAS="${EXTRAS:-}"
+if [ -n "${PYTHON:-}" ]; then
+  PYTHON_BIN="$PYTHON"
+elif command -v python3.12 >/dev/null 2>&1; then
+  PYTHON_BIN=python3.12
+else
+  PYTHON_BIN=python3
+fi
+if ! command -v "$PYTHON_BIN" >/dev/null 2>&1; then
+  echo "Python interpreter '$PYTHON_BIN' was not found. Set PYTHON to an installed interpreter, e.g. PYTHON=python3.12." >&2
+  exit 2
+fi
+echo "Using $PYTHON_BIN ($($PYTHON_BIN --version 2>&1))"
 VENV="$(mktemp -d)/venv"
 SPEC="soro${EXTRAS:+[$EXTRAS]}"
 
-python3 -m venv "$VENV"
+"$PYTHON_BIN" -m venv "$VENV"
 "$VENV/bin/pip" install -q --upgrade pip
 
 if [ "$MODE" = "local" ]; then
