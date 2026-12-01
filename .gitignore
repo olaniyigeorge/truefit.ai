@@ -104,3 +104,7 @@ docs/_build/
 
 # Downloaded models (recreated by scripts/setup-local-composed.sh)
 examples/truefit/backend/models/
+
+# Local Soro audio recordings and generated replies
+packages/soro/examples/audio/*
+!packages/soro/examples/audio/.gitkeep
