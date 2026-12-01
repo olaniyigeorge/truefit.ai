@@ -117,7 +117,7 @@ if [ "$OS_NAME" = "Darwin" ]; then
   fi
 fi
 
-for c in git make python3 node pnpm psql createdb pg_isready redis-server redis-cli ruff ollama; do
+for c in git make python3.12 node pnpm psql createdb pg_isready redis-server redis-cli ruff ollama; do
   command -v "$c" >/dev/null 2>&1 || die "$c not found on PATH; install it and re-run."
 done
 
@@ -134,10 +134,10 @@ if [ "$OS_NAME" = "Darwin" ]; then
   fi
 fi
 
-python3 -c 'import sys; sys.exit(0 if sys.version_info >= (3,11) else 1)' \
-  || die "python3 is $(python3 -V 2>&1); this project needs Python 3.11+."
+python3.12 -c 'import sys; sys.exit(0 if sys.version_info[:2] == (3,12) else 1)' \
+  || die "python3.12 is $(python3.12 -V 2>&1); this project uses Python 3.12."
 
-log "python $(python3 -V 2>&1 | awk '{print $2}'), node $(node -v), pnpm $(pnpm -v)"
+log "python $(python3.12 -V 2>&1 | awk '{print $2}'), node $(node -v), pnpm $(pnpm -v)"
 
 # -----------------------------------------------------------------------------
 # 2. Services: PostgreSQL, Redis, Ollama
@@ -248,7 +248,7 @@ fi
 # 3. Project dependencies (backend venv + soro[all] + frontend)
 # -----------------------------------------------------------------------------
 log "Running make setup (this installs aiortc, faster-whisper, piper, ...)"
-make setup
+PYTHON=python3.12 make setup
 success "make setup finished"
 
 VENV="$ROOT_DIR/examples/truefit/backend/.venv"
