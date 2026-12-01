@@ -39,7 +39,7 @@ function Require-Command {
   }
 }
 
-Require-Command "python" "Python 3.11+ is required."
+Require-Command "python" "Python 3.12 is required."
 Require-Command "node"
 Require-Command "pnpm"
 Require-Command "psql" "Install PostgreSQL client/server tools."
@@ -49,7 +49,7 @@ Require-Command "redis-cli" "Install Redis or run it through WSL/Docker."
 Require-Command "ollama" "Install Ollama for Windows."
 
 $PythonVersion = & python -c "import sys; print(f'{sys.version_info.major}.{sys.version_info.minor}')"
-if ([version]$PythonVersion -lt [version]"3.11") { throw "Python $PythonVersion is too old; Python 3.11+ is required." }
+if ([version]$PythonVersion -ne [version]"3.12") { throw "Python $PythonVersion found; this project setup requires Python 3.12." }
 
 $RedisOutput = & redis-cli ping 2>$null
 $RedisReady = $RedisOutput -contains "PONG"
